@@ -12,7 +12,7 @@ Two players on different computers flick erasers across a classroom desk in a tu
 |---|---|
 | Frontend | React + TypeScript |
 | Build system | Vite |
-| UI | Material UI |
+| UI | Material UI (theme overridden) + custom penfight.css design system |
 | Game rendering | HTML5 Canvas |
 | Physics | Matter.js |
 | Multiplayer | WebRTC DataChannel |
@@ -20,6 +20,10 @@ Two players on different computers flick erasers across a classroom desk in a tu
 | Persistence | LocalStorage |
 | Deployment | GitHub Pages |
 | Automation | GitHub Actions |
+
+## Visual design
+
+The UI is inspired by **penfight.xyz**: a warm dark desk background (`#565049`), cream ruled-paper notebook (`#e9e2cf`), ink-blue (`#24428f`) and red (`#bf3b2b`) accents, Patrick Hand + Anton fonts, slight hand-drawn rotations, ruled-paper texture, and a screen vignette. Menus render inside a notebook/diary card; gameplay uses a full-screen canvas with minimal slip-style turn cues.
 
 ## How multiplayer works (no server)
 

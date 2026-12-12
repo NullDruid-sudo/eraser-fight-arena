@@ -1,0 +1,388 @@
+/* ======================================================================
+   Eraser Fight Arena — penfight.xyz inspired design system
+   Desk aesthetic: warm dark paper, ruled lines, ink-blue + red accents,
+   Patrick Hand (handwritten) + Anton (condensed caps) fonts.
+   ====================================================================== */
+
+@import url('https://fonts.googleapis.com/css2?family=Anton&family=Patrick+Hand&display=swap');
+
+:root {
+  --pf-bg: #565049;
+  --pf-paper: #e9e2cf;
+  --pf-paper-hi: #f4efe0;
+  --pf-ink: #24428f;
+  --pf-ink-2: rgba(36, 66, 143, 0.66);
+  --pf-ink-3: rgba(36, 66, 143, 0.32);
+  --pf-red: #bf3b2b;
+  --pf-tin: #c4691a;
+  --pf-font-hand: 'Patrick Hand', 'Chalkboard SE', 'Segoe Print', cursive;
+  --pf-font-stamp: 'Anton', 'Arial Narrow', sans-serif;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html, body, #root {
+  height: 100%;
+  overflow: hidden;
+  background: var(--pf-bg);
+  color: var(--pf-ink);
+  font-family: var(--pf-font-hand);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+a { color: inherit; text-decoration: none; }
+
+/* Desk background + vignette (like penfight.xyz) */
+.pf-desk {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background: var(--pf-bg);
+}
+
+.pf-vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 78% 72% at 50% 56%,
+    transparent 52%,
+    rgba(26, 20, 14, 0.42) 100%
+  );
+  z-index: 40;
+}
+
+/* Ruled-paper texture helper */
+.pf-paper-tex {
+  background-image:
+    repeating-linear-gradient(transparent 0 33px, var(--pf-ink-3) 33px 34px),
+    radial-gradient(110% 60% at 50% 0%, rgba(255, 252, 240, 0.64), transparent 68%);
+  background-size: 180px 180px, auto, auto;
+  background-position: 0 0, 0 22px, 0 0;
+}
+
+/* ---- Notebook / diary card ---- */
+.pf-diary {
+  position: relative;
+  z-index: 3;
+  max-width: min(92vw, 880px);
+  margin: 0 auto;
+  padding: max(14px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right))
+    calc(28px + env(safe-area-inset-bottom)) max(31px, env(safe-area-inset-left));
+  color: var(--pf-ink);
+  background-color: var(--pf-paper);
+  background-image:
+    repeating-linear-gradient(transparent 0 33px, var(--pf-ink-3) 33px 34px),
+    radial-gradient(110% 60% at 50% 0%, rgba(255, 252, 240, 0.64), transparent 68%);
+  background-size: 180px 180px, auto, auto;
+  background-position: 0 0, 0 22px, 0 0;
+  box-shadow: 0 24px 72px rgba(0, 0, 0, 0.58);
+  border-radius: 0;
+  overflow: hidden auto;
+}
+
+.pf-diary:before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 18px;
+  width: 1px;
+  background: rgba(191, 59, 43, 0.32);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ---- Typography ---- */
+.pf-hand { font-family: var(--pf-font-hand); }
+.pf-stamp { font-family: var(--pf-font-stamp); }
+
+.pf-title {
+  font-family: var(--pf-font-stamp);
+  font-size: clamp(34px, 10vw, 48px);
+  font-weight: 400;
+  line-height: 0.96;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+  color: var(--pf-ink);
+}
+
+.pf-h2 {
+  font-family: var(--pf-font-stamp);
+  font-size: clamp(19px, 5.6vw, 27px);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+  color: var(--pf-ink);
+}
+
+.pf-section-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 13px;
+}
+.pf-section-title:before,
+.pf-section-title:after {
+  content: "";
+  flex: 1 1 auto;
+  height: 1.5px;
+  background: rgba(36, 66, 143, 0.42);
+}
+.pf-section-title h2 {
+  flex: none;
+  margin: 0;
+  font-family: var(--pf-font-stamp);
+  font-size: clamp(19px, 5.6vw, 27px);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+  color: var(--pf-ink);
+}
+
+/* ---- Hand-drawn button (stamp style) ---- */
+.pf-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 49px;
+  border: 0;
+  border-radius: 0;
+  cursor: pointer;
+  background: var(--pf-red);
+  color: #f6efe0;
+  transform: rotate(0.4deg);
+  font-family: var(--pf-font-stamp);
+  font-size: clamp(15px, 4.3vw, 19px);
+  line-height: 1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 10px 8px 8px;
+  box-shadow: 0 4px #782219, 0 8px 16px rgba(0, 0, 0, 0.3);
+  transition: transform 0.14s cubic-bezier(0.23, 1, 0.32, 1), box-shadow 0.14s ease;
+  text-align: center;
+}
+.pf-btn:active {
+  transform: rotate(0.4deg) translateY(3px) scale(0.98);
+  box-shadow: 0 1px #782219, 0 3px 8px rgba(59, 30, 17, 0.18);
+}
+.pf-btn.secondary {
+  background: var(--pf-ink);
+  box-shadow: 0 4px #172f6c, 0 8px 15px rgba(24, 47, 108, 0.2);
+  color: #f8f1e2;
+}
+.pf-btn.secondary:active {
+  box-shadow: 0 1px #172f6c, 0 3px 8px rgba(59, 30, 17, 0.18);
+}
+.pf-btn.ghost {
+  background: transparent;
+  border: 2px solid var(--pf-ink);
+  color: var(--pf-ink);
+  box-shadow: inset 0 0 0 1px var(--pf-paper-hi), inset 0 0 0 2.5px var(--pf-ink);
+  transform: rotate(-0.6deg);
+}
+.pf-btn.ghost:active {
+  transform: rotate(-0.6deg) translateY(2px);
+}
+
+/* ---- Outlined / text buttons ---- */
+.pf-btn-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 2px solid var(--pf-ink);
+  color: var(--pf-ink);
+  background: transparent;
+  transform: rotate(-0.6deg);
+  font-family: var(--pf-font-stamp);
+  font-size: clamp(12px, 3.6vw, 15px);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  padding: 7px 14px 5px;
+  box-shadow: inset 0 0 0 1px var(--pf-paper-hi), inset 0 0 0 2.5px var(--pf-ink);
+  cursor: pointer;
+  text-align: center;
+}
+.pf-btn-outline:active {
+  transform: rotate(-0.6deg) translateY(2px);
+}
+
+/* ---- Section cards ---- */
+.pf-card {
+  position: relative;
+  z-index: 3;
+  margin-top: 4px;
+  padding: 5px 9px 6px;
+  background: var(--pf-paper-hi);
+  transform: rotate(-0.5deg);
+  box-shadow: 0 6px 16px rgba(20, 12, 4, 0.24), 0 1px rgba(255, 255, 255, 0.5) inset;
+}
+.pf-card:after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -4px;
+  height: 5px;
+  background: var(--pf-paper-hi);
+  clip-path: polygon(
+    0 100%, 6% 0, 13% 92%, 21% 4%, 29% 96%, 37% 0, 45% 92%, 53% 6%,
+    61% 96%, 69% 0, 77% 92%, 85% 4%, 93% 96%, 100% 0, 100% 100%
+  );
+}
+
+/* ---- Slip / cue bubble (turn announcements) ---- */
+.pf-slip {
+  position: fixed;
+  left: 50%;
+  max-width: min(80vw, 340px);
+  padding: 9px 16px 11px;
+  color: var(--pf-ink);
+  font-family: var(--pf-font-hand);
+  font-size: clamp(15px, 4vw, 18px);
+  line-height: 20px;
+  white-space: normal;
+  overflow-wrap: break-word;
+  background-color: var(--pf-paper);
+  background-image:
+    repeating-linear-gradient(transparent 0 19px, #607ebe57 19px, #607ebe57 20px);
+  background-size: 180px 180px, auto;
+  background-position: 0 0, 0 9px;
+  background-repeat: repeat, repeat;
+  box-shadow: 0 2px 3px rgba(20, 12, 4, 0.4), 0 9px 20px rgba(20, 12, 4, 0.45);
+  clip-path: polygon(
+    0 4px, 12% 0, 25% 5px, 38% 1px, 50% 5px, 62% 0, 75% 5px, 88% 1px,
+    100% 4px, 100% calc(100% - 4px), 88% 100%, 75% calc(100% - 5px),
+    62% calc(100% - 1px), 50% calc(100% - 5px), 38% 100%,
+    25% calc(100% - 5px), 12% calc(100% - 1px), 0 calc(100% - 4px)
+  );
+  pointer-events: none;
+  opacity: 0;
+  z-index: 50;
+  transition: opacity 0.18s ease, transform 0.24s cubic-bezier(0.2, 1.1, 0.4, 1);
+}
+.pf-slip.show { opacity: 1; }
+
+/* ---- Chalkboard / paper input ---- */
+.pf-input {
+  width: 100%;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px dotted rgba(90, 103, 136, 0.3);
+  font-family: var(--pf-font-hand);
+  font-size: 17px;
+  color: var(--pf-ink);
+  padding: 0 4px 1px;
+  outline: none;
+}
+.pf-input::placeholder { color: var(--pf-ink-2); opacity: 0.85; }
+
+/* ---- Rival / score row ---- */
+.pf-rival {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 62px;
+  padding: 8px 3px;
+  border: 0;
+  border-bottom: 1px solid rgba(36, 66, 143, 0.24);
+  color: var(--pf-ink);
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+.pf-rival:first-child { border-top: 1px solid rgba(36, 66, 143, 0.24); }
+.pf-rival-name {
+  display: block;
+  overflow: hidden;
+  font-size: 18px;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pf-rival-note {
+  display: block;
+  margin-top: 3px;
+  overflow: hidden;
+  color: var(--pf-ink-2);
+  font-size: 12.5px;
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pf-rival-score {
+  color: var(--pf-ink);
+  font-family: var(--pf-font-stamp);
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.pf-rival-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 7px 9px 5px;
+  border: 1.5px solid var(--pf-ink);
+  color: var(--pf-ink);
+  font-family: var(--pf-font-stamp);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* ---- Mode row (menu) ---- */
+.pf-mode {
+  position: relative;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 18px;
+  align-items: center;
+  justify-content: center;
+  gap: 11px;
+  min-width: 0;
+  min-height: 57px;
+  padding: 8px 5px;
+  border: 0;
+  color: var(--pf-ink);
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  transition: transform 0.14s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.pf-mode + .pf-mode { border-top: 1px solid rgba(36, 66, 143, 0.19); }
+.pf-mode:active { transform: scale(0.97); }
+.pf-mode strong {
+  font-size: clamp(16px, 4.2vw, 18px);
+  font-weight: 400;
+  line-height: 1.05;
+  text-transform: uppercase;
+}
+.pf-mode small {
+  margin-top: 2px;
+  color: var(--pf-ink-2);
+  font-size: clamp(11px, 3vw, 12.5px);
+  line-height: 1.22;
+}
+
+/* ---- Utility ---- */
+.pf-hidden { display: none !important; }
+.pf-center { display: flex; align-items: center; justify-content: center; }
+.pf-flex-col { display: flex; flex-direction: column; }

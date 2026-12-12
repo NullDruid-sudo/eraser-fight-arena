@@ -1,19 +1,8 @@
 /**
- * Results screen: winner announcement, match statistics, level progression,
- * unlockable rewards, rematch button.
+ * Results screen — penfight diary style.
  */
 
 import React from 'react';
-import {
-  Box,
-  Button,
-  Card,
-  CardContent,
-  Chip,
-  Typography,
-  Divider,
-} from '@mui/material';
-import { EmojiEvents, CheckCircle, Replay, LocalFireDepartment } from '@mui/icons-material';
 import { useGameStore } from '@/store/useGameStore';
 
 interface ResultsProps {
@@ -42,65 +31,140 @@ export const Results: React.FC<ResultsProps> = ({
   const isDraw = winner === null;
 
   return (
-    <Box sx={{ position: 'fixed', inset: 0, bgcolor: 'rgba(15,23,42,0.9)', backdropFilter: 'blur(10px)', zIndex: 1700, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', p: 3, textAlign: 'center' }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1.5, mb: 2 }}>
-        <EmojiEvents fontSize="large" color="warning" />
-        <Typography variant="h3" color={isWinner ? 'success' : isDraw ? 'text.secondary' : 'error'} fontWeight={800}>
+    <div className="pf-diary">
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, marginBottom: 14 }}>
+        <span
+          style={{
+            fontFamily: "'Anton', sans-serif",
+            fontSize: 26,
+            color: isWinner ? '#4ade80' : isDraw ? 'rgba(36, 66, 143, 0.66)' : '#bf3b2b',
+          }}
+        >
+          🏆
+        </span>
+        <h2
+          style={{
+            color: isWinner ? '#4ade80' : isDraw ? 'rgba(36, 66, 143, 0.66)' : '#bf3b2b',
+            fontFamily: "'Anton', sans-serif",
+            fontSize: 'clamp(34px, 10vw, 48px)',
+            fontWeight: 400,
+            lineHeight: 0.96,
+            letterSpacing: '0.035em',
+            textTransform: 'uppercase',
+          }}
+        >
           {isWinner ? 'You win!' : isDraw ? 'Draw' : 'Defeat'}
-        </Typography>
-      </Box>
+        </h2>
+      </div>
 
-      <Card sx={{ p: 3, minWidth: 'min(400px, 90vw)', display: 'flex', flexDirection: 'column', gap: 2 }}>
-        <CardContent>
-          <Box sx={{ mb: 1 }}>
-            <Typography variant="subtitle1" color="text.secondary">
-              Arena: {levelName}
-            </Typography>
-          </Box>
-          <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
-            <Box sx={{ flex: 1, p: 1.5, bgcolor: 'rgba(34,211,238,0.1)', borderRadius: 2, border: '1px solid rgba(34,211,238,0.3)', minWidth: 160 }}>
-              <Typography variant="caption" color="#22d3ee">You</Typography>
-              <Typography variant="h5" fontWeight={800} color={isWinner ? '#22d3ee' : '#cbd5e1'}>
-                {localRoundWins}
-              </Typography>
-              <Typography variant="caption" color="text.secondary">Flicks: {localFlicks}</Typography>
-            </Box>
-            <Box sx={{ flex: 1, p: 1.5, bgcolor: 'rgba(244,114,182,0.1)', borderRadius: 2, border: '1px solid rgba(244,114,182,0.3)', minWidth: 160 }}>
-              <Typography variant="caption" color="#f472b6">Opponent</Typography>
-              <Typography variant="h5" fontWeight={800} color={winner === 'remote' ? '#f472b6' : '#cbd5e1'}>
-                {remoteRoundWins}
-              </Typography>
-              <Typography variant="caption" color="text.secondary">Flicks: {remoteFlicks}</Typography>
-            </Box>
-          </Box>
-        </CardContent>
-        <Divider sx={{ my: 1 }} />
-        <CardContent>
-          <Box sx={{ display: 'flex', gap: 2, justifyContent: 'center', flexWrap: 'wrap', mb: 1 }}>
-            <Chip label={`${stats.matchesPlayed + 1} Matches`} size="small" color="primary" />
-            <Chip label={`${stats.roundWins + (isWinner ? 1 : 0)} Round wins`} size="small" color="success" />
-          </Box>
-          <Box sx={{ mt: 1 }}>
-            {isWinner && (
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, justifyContent: 'center', color: '#22d3ee' }}>
-                <CheckCircle fontSize="small" />
-                <Typography variant="body2" fontWeight={600}>
-                  Victory recorded — progression saved locally
-                </Typography>
-              </Box>
-            )}
-          </Box>
-        </CardContent>
-      </Card>
+      <div style={{ marginBottom: 10 }}>
+        <p style={{ fontSize: 15, color: 'rgba(36, 66, 143, 0.66)', marginBottom: 6 }}>
+          Arena: {levelName}
+        </p>
+        <div style={{ display: 'flex', gap: 12 }}>
+          <div
+            style={{
+              flex: 1,
+              padding: 10,
+              borderRadius: 0,
+              background: isWinner ? 'rgba(34, 211, 238, 0.12)' : 'rgba(34, 211, 238, 0.06)',
+              border: `1.5px solid ${isWinner ? '#22d3ee' : 'rgba(34, 211, 238, 0.3)'}`,
+            }}
+          >
+            <p style={{ fontSize: 11, color: '#22d3ee', marginBottom: 2, letterSpacing: '0.08em', textTransform: 'uppercase', fontFamily: "'Anton', sans-serif" }}>
+              You
+            </p>
+            <p style={{ fontSize: 28, fontWeight: 600, color: isWinner ? '#22d3ee' : '#24428f' }}>{localRoundWins}</p>
+            <p style={{ fontSize: 12, color: 'rgba(36, 66, 143, 0.66)', marginTop: 2 }}>Flicks: {localFlicks}</p>
+          </div>
+          <div
+            style={{
+              flex: 1,
+              padding: 10,
+              borderRadius: 0,
+              background: winner === 'remote' ? 'rgba(244, 114, 182, 0.12)' : 'rgba(244, 114, 182, 0.06)',
+              border: `1.5px solid ${winner === 'remote' ? '#f472b6' : 'rgba(244, 114, 182, 0.3)'}`,
+            }}
+          >
+            <p style={{ fontSize: 11, color: '#f472b6', marginBottom: 2, letterSpacing: '0.08em', textTransform: 'uppercase', fontFamily: "'Anton', sans-serif" }}>
+              Opponent
+            </p>
+            <p style={{ fontSize: 28, fontWeight: 600, color: winner === 'remote' ? '#f472b6' : '#24428f' }}>{remoteRoundWins}</p>
+            <p style={{ fontSize: 12, color: 'rgba(36, 66, 143, 0.66)', marginTop: 2 }}>Flicks: {remoteFlicks}</p>
+          </div>
+        </div>
+      </div>
 
-      <Box sx={{ mt: 3, display: 'flex', gap: 1.5 }}>
-        <Button size="large" startIcon={<Replay />} variant="outlined" onClick={onRematch} disabled={!winner}>
+      <hr style={{ border: 0, borderTop: '1px solid rgba(36, 66, 143, 0.26)', margin: '14px 0' }} />
+
+      <div style={{ marginBottom: 10 }}>
+        <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              padding: '4px 8px 3px',
+              border: '1.5px solid #24428f',
+              color: '#24428f',
+              fontFamily: "'Anton', sans-serif",
+              fontSize: 11,
+              letterSpacing: '0.09em',
+              textTransform: 'uppercase',
+            }}
+          >
+            {stats.matchesPlayed + 1} Matches
+          </span>
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              padding: '4px 8px 3px',
+              border: '1.5px solid #4ade80',
+              color: '#4ade80',
+              fontFamily: "'Anton', sans-serif",
+              fontSize: 11,
+              letterSpacing: '0.09em',
+              textTransform: 'uppercase',
+            }}
+          >
+            {stats.roundWins + (isWinner ? 1 : 0)} Round wins
+          </span>
+        </div>
+      </div>
+
+      {isWinner && (
+        <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 6, justifyContent: 'center', color: '#22d3ee' }}>
+          <span style={{ fontSize: 16 }}>✓</span>
+          <p style={{ fontSize: 15, fontWeight: 600, fontFamily: "'Patrick Hand', cursive" }}>
+            Victory recorded — progression saved locally
+          </p>
+        </div>
+      )}
+
+      <div style={{ marginTop: 22, display: 'flex', gap: 10 }}>
+        <button
+          className="pf-btn-outline"
+          onClick={onRematch}
+          disabled={!winner}
+          style={{
+            flex: 1,
+            padding: '9px 8px 7px',
+            fontSize: 15,
+            minHeight: 'auto',
+          }}
+        >
           Rematch
-        </Button>
-        <Button size="large" startIcon={<LocalFireDepartment />} variant="contained" onClick={onMenu}>
+        </button>
+        <button
+          className="pf-btn secondary"
+          onClick={onMenu}
+          style={{ flex: 1, padding: '10px 8px 8px', fontSize: 15, minHeight: 'auto' }}
+        >
           Main Menu
-        </Button>
-      </Box>
-    </Box>
+        </button>
+      </div>
+    </div>
   );
 };

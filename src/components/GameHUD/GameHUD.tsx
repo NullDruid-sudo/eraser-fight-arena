@@ -1,22 +1,10 @@
 /**
- * In-game HUD: player identification, flick power meter, direction indicator,
- * round counter, match score, turn indicator, pause controls.
- * Rendered as HTML overlay around the full-screen canvas.
+ * In-game HUD — penfight style.
+ * Minimal: turn slip/cue at the bottom, score chips top corners.
+ * The canvas itself is full-screen; this is HTML overlay only.
  */
 
 import React from 'react';
-import {
-  Box,
-  Button,
-  Chip,
-  CircularProgress,
-  LinearProgress,
-  Typography,
-  IconButton,
-  Menu,
-  MenuItem,
-} from '@mui/material';
-import { MoreVert, Pause, PlayArrow, Replay, LocalFireDepartment } from '@mui/icons-material';
 import { useGameStore } from '@/store/useGameStore';
 
 interface GameHUDProps {
@@ -48,8 +36,6 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   paused,
   onRematch,
 }) => {
-  const { setMatchWinner, matchWinner } = useGameStore();
-
   const anchorRef = React.useRef<HTMLButtonElement>(null);
   const [menuOpen, setMenuOpen] = React.useState(false);
 
@@ -59,98 +45,169 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   };
 
   return (
-    <Box sx={{ position: 'absolute', inset: 0, pointerEvents: 'none', p: 2.5, zIndex: 100, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-      {/* Top bar: turn + scores */}
-      <Box sx={{ pointerEvents: 'auto', width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-        <Box sx={{ minWidth: '45%' }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
-            <Box sx={{ width: 8, height: 24, bgcolor: localColor, borderRadius: 2 }} />
-            <Typography variant="subtitle1" fontWeight={700} color={localColor}>
-              {localName}
-            </Typography>
-            <Chip label={scores.local} size="small" color="success" />
-          </Box>
-        </Box>
-        <Box sx={{ minWidth: '45%', textAlign: 'right' }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 1, mb: 1 }}>
-            <Chip label={scores.remote} size="small" color="error" />
-            <Typography variant="subtitle1" fontWeight={700} color={remoteColor}>
-              {remoteName}
-            </Typography>
-            <Box sx={{ width: 8, height: 24, bgcolor: remoteColor, borderRadius: 2 }} />
-          </Box>
-        </Box>
-      </Box>
+    <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', padding: 16, zIndex: 60, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+      {/* Top: scores */}
+      <div style={{ pointerEvents: 'auto', width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+        <div style={{ minWidth: '40%' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 2 }}>
+            <span style={{ width: 8, height: 24, background: localColor, borderRadius: 2 }} />
+            <strong style={{ color: localColor, fontFamily: "'Anton', sans-serif", fontSize: 18, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{localName}</strong>
+            <span
+              style={{
+                display: 'inline-block',
+                padding: '1px 7px',
+                background: '#4ade80',
+                color: '#0f172a',
+                fontFamily: "'Anton', sans-serif",
+                fontSize: 11,
+                letterSpacing: '0.08em',
+                textTransform: 'uppercase',
+                border: '1px solid rgba(255,255,255,0.6)',
+              }}
+            >
+              {scores.local}
+            </span>
+          </div>
+        </div>
+        <div style={{ minWidth: '40%', textAlign: 'right' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8, marginBottom: 2 }}>
+            <span
+              style={{
+                display: 'inline-block',
+                padding: '1px 7px',
+                background: '#4ade80',
+                color: '#0f172a',
+                fontFamily: "'Anton', sans-serif",
+                fontSize: 11,
+                letterSpacing: '0.08em',
+                textTransform: 'uppercase',
+                border: '1px solid rgba(255,255,255,0.6)',
+              }}
+            >
+              {scores.remote}
+            </span>
+            <strong style={{ color: remoteColor, fontFamily: "'Anton', sans-serif", fontSize: 18, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{remoteName}</strong>
+            <span style={{ width: 8, height: 24, background: remoteColor, borderRadius: 2 }} />
+          </div>
+        </div>
+      </div>
 
-      {/* Center: turn indicator + round */}
-      <Box sx={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', textAlign: 'center', pointerEvents: 'none' }}>
-        <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 1, px: 2, py: 1, borderRadius: 20, bgcolor: 'rgba(15,23,42,0.8)', border: '1px solid rgba(255,255,255,0.12)' }}>
-          <Typography variant="caption" color="text.secondary" sx={{ textTransform: 'uppercase', letterSpacing: '0.1em', fontSize: '0.7rem' }}>
-            Turn
-          </Typography>
-          <Chip
-            label={turn === 'local' ? 'YOU' : remoteName}
-            size="small"
-            color={turn === 'local' ? 'success' : 'default'}
-            sx={{ bgcolor: turn === 'local' ? '#4ade80' : undefined, color: '#0f172a', fontWeight: 800, border: 'none' }}
-          />
-        </Box>
-        <Box sx={{ mt: 1 }}>
-          <Typography variant="h6" fontWeight={800} letterSpacing='-0.05em'>
-            Round {round}
-          </Typography>
-        </Box>
-      </Box>
+      {/* Center: turn slip */}
+      <div
+        style={{
+          position: 'absolute',
+          top: '50%',
+          left: '50%',
+          transform: 'translate(-50%, -50%)',
+          textAlign: 'center',
+          pointerEvents: 'none',
+        }}
+      >
+        <div
+          className="pf-slip show"
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 8,
+            padding: '7px 14px 8px',
+            transform: 'none',
+            clipPath: 'none',
+            borderRadius: 3,
+            background: 'rgba(233, 226, 207, 0.95)',
+            boxShadow: '0 2px 3px rgba(20, 12, 4, 0.3), 0 6px 12px rgba(20, 12, 4, 0.35)',
+          }}
+        >
+          <span style={{ fontFamily: "'Anton', sans-serif", fontSize: 11, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'rgba(36, 66, 143, 0.66)' }}>
+            Round {round} &bull; Turn
+          </span>
+          <strong style={{ color: turn === 'local' ? '#4ade80' : '#bf3b2b', fontFamily: "'Anton', sans-serif", fontSize: 15, textTransform: 'uppercase' }}>
+            {turn === 'local' ? 'YOUR FLICK' : remoteName.toUpperCase()}
+          </strong>
+        </div>
+      </div>
 
-      {/* Bottom: power meter + controls */}
-      <Box sx={{ pointerEvents: 'auto', width: '100%', display: 'flex', flexDirection: 'column', gap: 2, alignItems: 'center' }}>
-        <Box sx={{ width: 'min(340px, 80vw)', display: 'flex', flexDirection: 'column', gap: 1 }}>
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: 'text.secondary', mb: 0.25 }}>
-            <Typography>Flick power</Typography>
-            <Typography>{Math.round(power * 100)}%</Typography>
-          </Box>
-          <LinearProgress
-            variant="determinate"
-            value={Math.round(power * 100)}
-            sx={{
+      {/* Bottom: power bar */}
+      <div
+        style={{
+          pointerEvents: 'auto',
+          width: '100%',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 10,
+          alignItems: 'center',
+          marginBottom: 10,
+        }}
+      >
+        <div style={{ width: 'min(300px, 75vw)', display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'rgba(36, 66, 143, 0.66)', marginBottom: 2 }}>
+            <span>Flick power</span>
+            <span>{Math.round(power * 100)}%</span>
+          </div>
+          <div
+            style={{
               height: 10,
-              borderRadius: 5,
-              bgcolor: 'rgba(255,255,255,0.1)',
-              '& .MuiLinearProgress-bar': {
-                background: power < 0.5 ? '#4ade80' : power < 0.8 ? '#fbbf24' : '#f87171',
-                borderRadius: 5,
-                transition: 'width 0.1s linear',
-              },
+              borderRadius: 0,
+              background: 'rgba(255, 255, 255, 0.15)',
+              overflow: 'hidden',
+              position: 'relative',
             }}
-          />
+          >
+            <div
+              style={{
+                height: '100%',
+                width: `${Math.round(power * 100)}%`,
+                background: power < 0.5 ? '#4ade80' : power < 0.8 ? '#fbbf24' : '#bf3b2b',
+                transition: 'width 0.1s linear',
+              }}
+            />
+          </div>
           {aiming && (
-            <Typography variant="caption" color="#22d3ee" sx={{ textAlign: 'center', mt: 0.25 }}>
+            <span style={{ fontSize: 13, color: '#22d3ee', textAlign: 'center', fontFamily: "'Patrick Hand', cursive" }}>
               Drag back to aim • Release to flick
-            </Typography>
+            </span>
           )}
-        </Box>
+        </div>
 
-        <Box sx={{ display: 'flex', gap: 1.5 }}>
-          <IconButton size="large" onClick={handlePause} color="inherit" sx={{ p: 1.5, bgcolor: 'rgba(15,23,42,0.7)', '&:hover': { bgcolor: 'rgba(30,41,59,0.85)' } }}>
-            {paused ? <PlayArrow fontSize="large" /> : <Pause fontSize="large" />}
-          </IconButton>
-          <Button startIcon={<Replay />} size="medium" onClick={onRematch} disabled={!matchWinner}>
+        <div style={{ display: 'flex', gap: 10 }}>
+          <button
+            onClick={handlePause}
+            style={{
+              width: 46,
+              height: 46,
+              borderRadius: '50%',
+              border: '1.5px solid #24428f',
+              background: 'rgba(15, 23, 42, 0.55)',
+              color: '#f8fafc',
+              fontSize: 20,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            {paused ? '▶' : '⏸'}
+          </button>
+          <button
+            onClick={onRematch}
+            disabled
+            style={{
+              padding: '7px 14px 5px',
+              border: '1.5px solid #24428f',
+              color: '#24428f',
+              background: 'transparent',
+              fontFamily: "'Anton', sans-serif",
+              fontSize: 11,
+              letterSpacing: '0.09em',
+              textTransform: 'uppercase',
+              cursor: 'not-allowed',
+              opacity: 0.5,
+              transform: 'rotate(-0.6deg)',
+            }}
+          >
             Rematch
-          </Button>
-        </Box>
-      </Box>
-
-      <Menu anchorEl={anchorRef.current} open={menuOpen} onClose={() => setMenuOpen(false)}>
-        <MenuItem onClick={() => { setMenuOpen(false); onPauseToggle(); }}>
-          {paused ? 'Resume' : 'Pause'}
-        </MenuItem>
-        <MenuItem onClick={onRematch} disabled={!matchWinner}>
-          Rematch
-        </MenuItem>
-        <MenuItem divider onClick={() => setMenuOpen(false)}>
-          Quit to menu
-        </MenuItem>
-      </Menu>
-    </Box>
+          </button>
+        </div>
+      </div>
+    </div>
   );
 };

@@ -1,24 +1,10 @@
 /**
- * Multiplayer lobby.
- * Host: creates match -> peer generates offer code -> copy -> share.
- * Client: paste host's offer code -> peer generates answer code -> copy -> send back.
- * Host: paste answer code -> submit -> connection established.
- * Both: connection status, player info, arena selection, ready indicator.
+ * Multiplayer lobby — penfight notebook style.
+ * Host creates offer code; client pastes it and sends back an answer code.
+ * Ruled paper, hand-drawn buttons, connection status slip.
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  Box,
-  Button,
-  Card,
-  CardContent,
-  Chip,
-  CircularProgress,
-  TextField,
-  Typography,
-  Alert,
-} from '@mui/material';
-import { ContentCopy, Send, KeyboardArrowLeft, CheckCircle, ErrorOutline, HourglassEmpty, Wifi, People } from '@mui/icons-material';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useGameStore, LEVEL_IDS } from '@/store/useGameStore';
 import { DEFAULT_ARENAS } from '@/types/game';
 import { isValidCode } from '@/multiplayer/signaling';
@@ -37,17 +23,16 @@ interface LobbyProps {
   setOpponentName: (name: string) => void;
   selectedLevel: string | null;
   setSelectedLevel: (levelId: string | null) => void;
-  // Signaling callbacks wired to the central peer in App
   onCreateHost: () => void;
   onJoinWithOffer: (code: string) => void;
   onSetAnswer: (code: string) => void;
 }
 
-const STATUS_LABEL: Record<string, { label: string; icon: React.ElementType }> = {
-  disconnected: { label: 'Disconnected', icon: Wifi },
-  connecting: { label: 'Connecting…', icon: HourglassEmpty },
-  connected: { label: 'Connected', icon: CheckCircle },
-  failed: { label: 'Connection failed', icon: ErrorOutline },
+const STATUS_LABEL: Record<string, { label: string; color: string }> = {
+  disconnected: { label: 'Disconnected', color: 'rgba(36, 66, 143, 0.66)' },
+  connecting: { label: 'Connecting…', color: '#c4691a' },
+  connected: { label: 'Connected', color: '#4ade80' },
+  failed: { label: 'Connection failed', color: '#bf3b2b' },
 };
 
 export const Lobby: React.FC<LobbyProps> = ({
@@ -114,122 +99,208 @@ export const Lobby: React.FC<LobbyProps> = ({
   const start = () => {
     if (!selectedLevel) { setError('Select an arena first'); return; }
     if (role === 'none') { setError('Create or join a match first'); return; }
-    if (connStatus !== 'connected' && connStatus !== 'connecting') {
-      setError('Wait for the connection to establish');
-      return;
-    }
     onStartMatch(selectedLevel, role);
   };
 
   const arena = DEFAULT_ARENAS.find((a) => a.id === selectedLevel);
+  const status = STATUS_LABEL[connStatus];
 
   return (
-    <Box sx={{ height: '100vh', display: 'flex', flexDirection: 'column', p: 3 }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 2 }}>
-        <Button size="small" startIcon={<KeyboardArrowLeft />} onClick={onBack}>
-          Back
-        </Button>
-        <Typography variant="h6" flex={1}>Multiplayer Lobby</Typography>
-        <Chip label={role === 'host' ? 'Host' : role === 'client' ? 'Client' : '—'} size="small" color={role === 'host' || role === 'client' ? 'success' : 'default'} />
-      </Box>
+    <div className="pf-diary">
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 18 }}>
+        <button className="pf-btn-outline" onClick={onBack} style={{ width: 46, height: 46, padding: 0, minHeight: 'auto', minWidth: 'auto', transform: 'none' }}>
+          ←
+        </button>
+        <h2 style={{ fontFamily: "'Anton', sans-serif", fontSize: 20, fontWeight: 400, lineHeight: 1, letterSpacing: '0.1em', textTransform: 'uppercase', flex: 1 }}>
+          Multiplayer Lobby
+        </h2>
+        <span
+          style={{
+            display: 'inline-block',
+            fontFamily: "'Anton', sans-serif",
+            fontSize: 12,
+            letterSpacing: '0.1em',
+            textTransform: 'uppercase',
+            color: role === 'host' || role === 'client' ? '#4ade80' : 'rgba(36, 66, 143, 0.66)',
+          }}
+        >
+          {role === 'host' ? 'HOST' : role === 'client' ? 'CLIENT' : '—'}
+        </span>
+      </div>
 
-      {error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError('')}>{error}</Alert>}
+      {error && (
+        <div style={{ marginBottom: 12, padding: 7, background: 'rgba(191, 59, 43, 0.12)', border: '1px dashed rgba(191, 59, 43, 0.4)', color: '#bf3b2b', fontFamily: "'Patrick Hand', cursive", fontSize: 15 }}>
+          {error}
+        </div>
+      )}
 
-      <Card sx={{ flex: 1, p: 3, display: 'flex', flexDirection: 'column', gap: 2.5, overflow: 'hidden' }}>
-        <CardContent sx={{ flex: 1, overflowY: 'auto' }}>
-          <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', mb: 1 }}>
-            <Box sx={{ minWidth: '45%' }}>
-              <Typography variant="caption" color="text.secondary" sx={{ textTransform: 'uppercase', letterSpacing: '0.1em', fontSize: '0.7rem', mb: 0.5 }}>You</Typography>
-              <Typography variant="subtitle1" component="div">{profile.name}</Typography>
-              <Chip label={profile.color} size="small" color="primary" />
-            </Box>
-            <Box sx={{ minWidth: '45%' }}>
-              <Typography variant="caption" color="text.secondary" sx={{ textTransform: 'uppercase', letterSpacing: '0.1em', fontSize: '0.7rem', mb: 0.5 }}>Opponent</Typography>
-              <Typography variant="subtitle1" component="div">{opponentName || 'Waiting…'}</Typography>
-              <Chip label={connStatus} size="small" color={connStatus === 'connected' ? 'success' : 'default'} />
-            </Box>
-          </Box>
+      {/* Players */}
+      <div className="pf-card" style={{ padding: '8px 12px 9px', marginBottom: 14 }}>
+        <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start' }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 11, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'rgba(90, 103, 136, 0.55)', marginBottom: 4 }}>
+              You
+            </div>
+            <div style={{ fontSize: 18, fontWeight: 600, color: '#24428f' }}>{profile.name}</div>
+            <div
+              style={{
+                display: 'inline-block',
+                padding: '2px 7px',
+                background: '#24428f',
+                color: '#f6efe0',
+                fontFamily: "'Anton', sans-serif",
+                fontSize: 10,
+                letterSpacing: '0.08em',
+                textTransform: 'uppercase',
+                marginTop: 4,
+                border: '1px solid rgba(255,255,255,0.6)',
+              }}
+            >
+              {profile.color}
+            </div>
+          </div>
+          <div style={{ flex: 1, minWidth: 0, textAlign: 'right' }}>
+            <div style={{ fontSize: 11, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'rgba(90, 103, 136, 0.55)', marginBottom: 4 }}>
+              Opponent
+            </div>
+            <div style={{ fontSize: 18, fontWeight: 600, color: '#bf3b2b' }}>{opponentName || 'Waiting…'}</div>
+            <div
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                marginTop: 6,
+                fontSize: 12,
+                color: connStatus === 'connected' ? '#4ade80' : 'rgba(36, 66, 143, 0.66)',
+              }}
+            >
+              <span
+                style={{ width: 8, height: 8, borderRadius: '50%', background: connStatus === 'connected' ? '#4ade80' : 'rgba(36, 66, 143, 0.66)', display: 'inline-block' }}
+              />
+              {status.label}
+            </div>
+          </div>
+        </div>
+      </div>
 
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
-            {(() => {
-              const Info = STATUS_LABEL[connStatus as keyof typeof STATUS_LABEL]?.icon ?? Wifi;
-              return <Info />;
-            })()}
-            <Typography variant="body2" color={connStatus === 'connected' ? 'success' : 'text.secondary'} fontWeight={600}>
-              {STATUS_LABEL[connStatus as keyof typeof STATUS_LABEL]?.label ?? '—'}
-            </Typography>
-          </Box>
-
-          {/* Connection codes */}
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-            <Typography variant="subtitle2" color="text.secondary" sx={{ textTransform: 'uppercase', letterSpacing: '0.1em', fontSize: '0.75rem', mb: 0.5 }}>Connection code</Typography>
-            <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-              {role === 'host' ? (
-                <>
-                  <TextField fullWidth size="small" value={myConnectionCode || ''} inputProps={{ readOnly: true }} sx={{ flex: 1, fontFamily: 'monospace', fontSize: '0.8rem' }} />
-                  <Button size="small" startIcon={<ContentCopy />} onClick={copyCode}>Copy offer</Button>
-                  <Box sx={{ mt: 1, display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-                    <TextField fullWidth size="small" label="Paste opponent's answer code" value={answerInput} onChange={(e) => setAnswerInput(e.target.value)} sx={{ flex: 1 }} InputLabelProps={{ shrink: true }} />
-                    <Button size="small" startIcon={<Send />} variant="contained" onClick={submitAnswer}>Submit answer</Button>
-                  </Box>
-                </>
-              ) : (
-                <>
-                  <TextField fullWidth size="small" label="Paste host's offer code" value={offerInput} onChange={(e) => setOfferInput(e.target.value)} sx={{ flex: 1 }} InputLabelProps={{ shrink: true }} />
-                  <Button size="small" startIcon={<Send />} variant="contained" onClick={joinWithOffer}>Join</Button>
-                  {pendingAnswerCode && (
-                    <Box sx={{ mt: 1, display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-                      <Typography variant="caption" color="text.secondary">Your answer code (send back to host):</Typography>
-                      <TextField size="small" value={pendingAnswerCode} inputProps={{ readOnly: true }} sx={{ flex: 1, fontFamily: 'monospace', fontSize: '0.8rem' }} />
-                      <Button size="small" startIcon={<ContentCopy />} onClick={copyCode}>Copy answer</Button>
-                    </Box>
-                  )}
-                </>
+      {/* Connection codes */}
+      <div className="pf-card" style={{ padding: '8px 12px 9px', marginBottom: 14 }}>
+        <div style={{ fontSize: 11, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'rgba(90, 103, 136, 0.55)', marginBottom: 8 }}>
+          Connection code
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {role === 'host' ? (
+            <>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <input
+                  className="pf-input"
+                  value={myConnectionCode || ''}
+                  readOnly
+                  style={{ flex: 1, fontFamily: 'monospace', fontSize: 13 }}
+                />
+                <button className="pf-btn ghost" onClick={copyCode} style={{ width: 86, minHeight: 36, padding: 6, fontSize: 12 }}>
+                  Copy
+                </button>
+              </div>
+              <div style={{ marginTop: 8 }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 15, cursor: 'pointer' }}>
+                  <input
+                    className="pf-input"
+                    placeholder="Paste opponent's answer code"
+                    value={answerInput}
+                    onChange={(e) => setAnswerInput(e.target.value)}
+                    style={{ flex: 1 }}
+                  />
+                  <button className="pf-btn" onClick={submitAnswer} style={{ width: 94, minHeight: 38, fontSize: 13 }}>
+                    Submit
+                  </button>
+                </label>
+              </div>
+            </>
+          ) : (
+            <>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <input
+                  className="pf-input"
+                  placeholder="Paste host's offer code"
+                  value={offerInput}
+                  onChange={(e) => setOfferInput(e.target.value)}
+                  style={{ flex: 1 }}
+                />
+                <button className="pf-btn" onClick={joinWithOffer} style={{ width: 86, minHeight: 36, fontSize: 12 }}>
+                  Join
+                </button>
+              </div>
+              {pendingAnswerCode && (
+                <div style={{ marginTop: 8 }}>
+                  <span style={{ fontSize: 11, color: 'rgba(36, 66, 143, 0.66)', marginBottom: 4, display: 'block' }}>
+                    Your answer code (send back to host):
+                  </span>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <input className="pf-input" value={pendingAnswerCode} readOnly style={{ flex: 1, fontFamily: 'monospace', fontSize: 13 }} />
+                    <button className="pf-btn ghost" onClick={copyCode} style={{ width: 94, minHeight: 36, fontSize: 12 }}>
+                      Copy answer
+                    </button>
+                  </div>
+                </div>
               )}
-            </Box>
-          </Box>
+            </>
+          )}
+        </div>
+        <p style={{ marginTop: 8, fontSize: 13, color: '#24428f', lineHeight: 1.4 }}>
+          {role === 'host'
+            ? 'Click Create Match, copy the offer code and send it to your friend. When they reply with an answer code, paste it here and submit.'
+            : "Paste the host's offer code and click Join. Then copy your answer code and send it back to the host."}
+        </p>
+      </div>
 
-          <Box sx={{ mt: 1, p: 1.5, bgcolor: 'rgba(34,211,238,0.08)', border: '1px dashed rgba(34,211,238,0.35)', borderRadius: 2 }}>
-            <Typography variant="caption" color="primary">
-              {role === 'host'
-                ? 'Click Create Match, copy the offer code and send it to your friend. When they reply with an answer code, paste it here and submit.'
-                : "Paste the host's offer code and click Join. Then copy your answer code and send it back to the host."}
-            </Typography>
-          </Box>
+      {/* Arena selection */}
+      <div className="pf-card" style={{ padding: '8px 12px 9px', marginBottom: 14 }}>
+        <div style={{ fontSize: 11, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'rgba(90, 103, 136, 0.55)', marginBottom: 8 }}>
+          Arena
+        </div>
+        <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 6 }}>
+          {DEFAULT_ARENAS.map((a) => {
+            const idx = LEVEL_IDS.indexOf(a.id);
+            const unlocked = selectedLevel ? LEVEL_IDS.indexOf(selectedLevel) >= idx : idx === 0;
+            const sel = selectedLevel === a.id;
+            return (
+              <button
+                key={a.id}
+                onClick={() => setSelectedLevel(a.id)}
+                disabled={!unlocked}
+                style={{
+                  flexShrink: 0,
+                  padding: '7px 12px',
+                  border: `1.5px solid ${unlocked ? (sel ? '#24428f' : 'rgba(36, 66, 143, 0.35)') : 'rgba(148, 163, 184, 0.15)'}`,
+                  background: sel ? '#24428f' : 'transparent',
+                  color: sel ? '#f6efe0' : (unlocked ? '#24428f' : 'rgba(148, 163, 184, 0.5)'),
+                  fontFamily: "'Patrick Hand', cursive",
+                  fontSize: 14,
+                  cursor: unlocked ? 'pointer' : 'default',
+                  borderRadius: 0,
+                  whiteSpace: 'nowrap',
+                  opacity: unlocked ? 1 : 0.5,
+                }}
+              >
+                {a.name}
+              </button>
+            );
+          })}
+        </div>
+        {arena && (
+          <p style={{ marginTop: 6, fontSize: 12.5, color: 'rgba(36, 66, 143, 0.66)' }}>{arena.description}</p>
+        )}
+      </div>
 
-          {/* Arena selection */}
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, mt: 1 }}>
-            <Typography variant="subtitle2" color="text.secondary" sx={{ textTransform: 'uppercase', letterSpacing: '0.1em', fontSize: '0.75rem', mb: 0.5 }}>Arena</Typography>
-            <Box sx={{ display: 'flex', gap: 1, overflowX: 'auto', px: 0.5, mb: 0.5 }}>
-              {DEFAULT_ARENAS.map((a) => {
-                const idx = LEVEL_IDS.indexOf(a.id);
-                const unlocked = selectedLevel ? LEVEL_IDS.indexOf(selectedLevel) >= idx : idx === 0;
-                const sel = selectedLevel === a.id;
-                return (
-                  <Button key={a.id} size="small" variant={sel ? 'contained' : 'outlined'} disabled={!unlocked} onClick={() => setSelectedLevel(a.id)} sx={{ whiteSpace: 'nowrap', color: sel ? '#0f172a' : undefined, bgcolor: sel ? '#22d3ee' : undefined, opacity: unlocked ? 1 : 0.5 }}>
-                    {a.name}
-                  </Button>
-                );
-              })}
-            </Box>
-            {arena && <Typography variant="caption" color="text.secondary">{arena.description}</Typography>}
-          </Box>
-        </CardContent>
-
-        <Box sx={{ pt: 1, px: 2, pb: 1, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 2 }}>
-          <Button size="small" variant="outlined" onClick={onBack} disabled={connStatus === 'connecting' || connStatus === 'connected'}>Cancel</Button>
-          <Box sx={{ display: 'flex', gap: 1 }}>
-            {role === 'none' ? (
-              <>
-                <Button size="small" variant="outlined" onClick={createHost}>Create Match</Button>
-                <Button size="small" variant="contained" disabled={!selectedLevel} onClick={start}>Start Match</Button>
-              </>
-            ) : (
-              <Button size="small" variant="contained" disabled={!selectedLevel || connStatus === 'connecting'} onClick={start}>Start Match</Button>
-            )}
-          </Box>
-        </Box>
-      </Card>
-    </Box>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginTop: 6 }}>
+        <button className="pf-btn-outline" onClick={onBack} disabled={connStatus === 'connecting' || connStatus === 'connected'} style={{ flex: 1 }}>
+          Cancel
+        </button>
+        <button className="pf-btn" onClick={start} disabled={!selectedLevel || connStatus === 'connecting'} style={{ flex: 1 }}>
+          Start Match
+        </button>
+      </div>
+    </div>
   );
 };
