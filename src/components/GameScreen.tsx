@@ -170,39 +170,54 @@ export const GameScreen: React.FC<GameScreenProps> = ({
     const rend = rendererRef.current;
     if (!eng || !rend) return;
 
+    let rafId: number | null = null;
+    let dirty = true; // redraw at least once
+
     const tick = () => {
       if (paused || matchWinner) {
-        animRef.current = requestAnimationFrame(tick);
+        rafId = requestAnimationFrame(tick);
         return;
       }
-      eng.step();
 
-      rend.clear();
-      rend.drawSurface('#cbd5e1');
-      rend.drawObstacles(
-        level.obstacles.map((o) => ({ x: o.x, y: o.y, w: o.w, h: o.h, angle: o.angle || 0 }))
-      );
-      rend.drawErasers(
-        eng.getAllEraserBodies().map((b) => ({
-          id: String(b.id),
-          x: b.position.x,
-          y: b.position.y,
-          angle: b.angle,
-          skin: 'classic',
-          color: String(b.id) === 'eraser-local' ? profile.color : remoteColor,
-          owner: String(b.id) === 'eraser-local' ? 'local' : 'remote',
-          sleeping: b.isSleeping,
-        }))
-      );
+      const bodies = eng.getAllEraserBodies();
+      const anyMoving = bodies.some((b) => !b.isSleeping);
+      const gest = controlsRef.current?.getGesture();
+      const aiming = gest && gest.active && turn === 'local';
 
-      // Aim line for local player
-      const g = controlsRef.current?.getGesture();
-      if (g && g.active && turn === 'local') {
-        rend.drawAim(g.start, g.current, power);
+      if (anyMoving || dirty || aiming) {
+        eng.step();
+
+        rend.clear();
+        rend.drawSurface('#cbd5e1');
+        rend.drawObstacles(
+          level.obstacles.map((o) => ({ x: o.x, y: o.y, w: o.w, h: o.h, angle: o.angle || 0 }))
+        );
+        rend.drawErasers(
+          bodies.map((b) => ({
+            id: String(b.id),
+            x: b.position.x,
+            y: b.position.y,
+            angle: b.angle,
+            skin: 'classic',
+            color: String(b.id) === 'eraser-local' ? profile.color : remoteColor,
+            owner: String(b.id) === 'eraser-local' ? 'local' : 'remote',
+            sleeping: b.isSleeping,
+          }))
+        );
+
+        if (aiming) {
+          rend.drawAim(gest.start, gest.current, power);
+        }
+
+        dirty = false;
       }
 
       // Round resolution: both flicked + both sleeping => score
-      if (!roundScoringRef.current && roundFlicksRef.current.local && roundFlicksRef.current.remote) {
+      if (
+        !roundScoringRef.current &&
+        roundFlicksRef.current.local &&
+        roundFlicksRef.current.remote
+      ) {
         const localBody = eng.getBody('eraser-local');
         const remoteBody = eng.getBody('eraser-remote');
         if (localBody && remoteBody && localBody.isSleeping && remoteBody.isSleeping) {
@@ -210,11 +225,25 @@ export const GameScreen: React.FC<GameScreenProps> = ({
         }
       }
 
-      animRef.current = requestAnimationFrame(tick);
+      // Keep looping only while something is moving/aiming; otherwise sleep the RAF
+      if (anyMoving || aiming || paused) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        rafId = null;
+      }
     };
-    animRef.current = requestAnimationFrame(tick);
+
+    rafId = requestAnimationFrame(tick);
+
+    // Restart loop when a flick happens or turn changes
+    const restart = () => {
+      dirty = true;
+      if (!rafId && !paused && !matchWinner) rafId = requestAnimationFrame(tick);
+    };
+
     return () => {
-      if (animRef.current) cancelAnimationFrame(animRef.current);
+      if (rafId) cancelAnimationFrame(rafId);
+      controlsRef.current?.onFlickEnd?.(() => {}); // no-op, kept for cleanup safety
     };
   }, [role, paused, matchWinner, turn, round, scores, level, profile.color, power]);
 
