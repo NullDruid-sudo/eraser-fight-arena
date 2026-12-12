@@ -115,11 +115,11 @@ export const GameScreen: React.FC<GameScreenProps> = ({
       );
 
       // Announce match to client.
-      peer.send(hello('local', profile.name, profile.color, 'classic'));
+      peer.send(hello('local', profile.name, profile.color, 'classic', 'player-local'));
       peer.send(levelSelect(level.id));
     } else {
       // Client: just announce itself; host is authoritative.
-      peer.send(hello('client', profile.name, profile.color, 'classic'));
+      peer.send(hello('client', profile.name, profile.color, 'classic', 'player-remote'));
       peer.send(levelSelect(level.id));
     }
 

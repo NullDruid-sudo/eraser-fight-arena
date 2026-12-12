@@ -11,6 +11,7 @@ export interface HelloMessage {
   name: string;
   color: string;
   skin: string;
+  clientId: string;
 }
 
 export interface ReadyMessage {
@@ -39,14 +40,14 @@ export interface StateMessage {
 
 export interface RoundEndMessage {
   type: 'round-end';
-  winner: PlayerSide | null;
+  winner: string | null;
   scores: { local: number; remote: number };
   round: number;
 }
 
 export interface MatchEndMessage {
   type: 'match-end';
-  winner: PlayerSide | null;
+  winner: string | null;
   stats: any;
 }
 
@@ -86,8 +87,8 @@ export const deserialize = (text: string): GameMessage | null => {
   }
 };
 
-export const hello = (side: string, name: string, color: string, skin: string): HelloMessage =>
-  ({ type: 'hello', side, name, color, skin });
+export const hello = (side: string, name: string, color: string, skin: string, clientId: string): HelloMessage =>
+  ({ type: 'hello', side, name, color, skin, clientId });
 export const ready = (ready: boolean): ReadyMessage => ({ type: 'ready', ready });
 export const levelSelect = (levelId: string): LevelSelectMessage => ({ type: 'level-select', levelId });
 export const flick = (
@@ -99,11 +100,11 @@ export const flick = (
 ): FlickMessage => ({ type: 'flick', eraserId, impulseX, impulseY, torque, timestamp });
 export const stateMsg = (snapshot: any): StateMessage => ({ type: 'state', snapshot });
 export const roundEnd = (
-  winner: PlayerSide | null,
+  winner: string | null,
   scores: { local: number; remote: number },
   round: number
 ): RoundEndMessage => ({ type: 'round-end', winner, scores, round });
-export const matchEnd = (winner: PlayerSide | null, stats: any): MatchEndMessage =>
+export const matchEnd = (winner: string | null, stats: any): MatchEndMessage =>
   ({ type: 'match-end', winner, stats });
 export const pauseMsg = (paused: boolean): PauseMessage => ({ type: 'pause', paused });
 export const ping = (timestamp: number): PingMessage => ({ type: 'ping', timestamp });

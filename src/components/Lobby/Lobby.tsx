@@ -1,13 +1,15 @@
 /**
- * Multiplayer lobby — penfight notebook style.
- * Host creates offer code; client pastes it and sends back an answer code.
- * Ruled paper, hand-drawn buttons, connection status slip.
+ * Multiplayer lobby — short room codes.
+ *
+ * Host: creates a room → gets a 6-char code → shares it → clients join → host accepts answers.
+ * Client: pastes the host's code → gets an answer code → shares it with the host → host accepts.
+ * Host can accept multiple clients (star topology).
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { useGameStore, LEVEL_IDS } from '@/store/useGameStore';
 import { DEFAULT_ARENAS } from '@/types/game';
-import { isValidCode } from '@/multiplayer/signaling';
+import { isValidRoomCode } from '@/multiplayer/signaling';
 
 interface LobbyProps {
   onBack: () => void;
@@ -23,9 +25,9 @@ interface LobbyProps {
   setOpponentName: (name: string) => void;
   selectedLevel: string | null;
   setSelectedLevel: (levelId: string | null) => void;
-  onCreateHost: () => void;
-  onJoinWithOffer: (code: string) => void;
-  onSetAnswer: (code: string) => void;
+  createRoom: () => void;
+  joinRoom: (code: string) => void;
+  acceptAnswer: (code: string) => void;
 }
 
 const STATUS_LABEL: Record<string, { label: string; color: string }> = {
@@ -49,12 +51,12 @@ export const Lobby: React.FC<LobbyProps> = ({
   setOpponentName,
   selectedLevel,
   setSelectedLevel,
-  onCreateHost,
-  onJoinWithOffer,
-  onSetAnswer,
+  createRoom,
+  joinRoom,
+  acceptAnswer,
 }) => {
   const { profile, setProfile } = useGameStore();
-  const [offerInput, setOfferInput] = useState('');
+  const [roomInput, setRoomInput] = useState('');
   const [answerInput, setAnswerInput] = useState('');
   const [error, setError] = useState('');
 
@@ -62,30 +64,30 @@ export const Lobby: React.FC<LobbyProps> = ({
     setOpponentName(opponentName);
   }, [opponentName, setOpponentName]);
 
-  const createHost = useCallback(() => {
+  const handleCreate = useCallback(() => {
     setError('');
-    onCreateHost();
-  }, [onCreateHost, setError]);
+    createRoom();
+  }, [createRoom, setError]);
 
-  const joinWithOffer = useCallback(() => {
-    const code = offerInput.trim();
-    if (!isValidCode(code)) {
-      setError('Invalid connection code. Paste the offer code from the host.');
+  const handleJoin = useCallback(() => {
+    const code = roomInput.trim();
+    if (!isValidRoomCode(code)) {
+      setError('Invalid room code. Paste the code from the host.');
       return;
     }
     setError('');
-    onJoinWithOffer(code);
-  }, [offerInput, onJoinWithOffer, setError]);
+    joinRoom(code);
+  }, [roomInput, joinRoom, setError]);
 
-  const submitAnswer = useCallback(() => {
+  const handleAcceptAnswer = useCallback(() => {
     const code = (answerInput.trim() || pendingAnswerCode || '');
-    if (!isValidCode(code)) {
+    if (!isValidRoomCode(code)) {
       setError('Invalid answer code.');
       return;
     }
     setError('');
-    onSetAnswer(code);
-  }, [answerInput, pendingAnswerCode, onSetAnswer, setError]);
+    acceptAnswer(code);
+  }, [answerInput, pendingAnswerCode, acceptAnswer, setError]);
 
   const copyCode = useCallback(() => {
     const code = myConnectionCode || pendingAnswerCode;
@@ -98,12 +100,18 @@ export const Lobby: React.FC<LobbyProps> = ({
 
   const start = () => {
     if (!selectedLevel) { setError('Select an arena first'); return; }
-    if (role === 'none') { setError('Create or join a match first'); return; }
+    if (role === 'none') { setError('Create or join a room first'); return; }
+    if (connStatus !== 'connected') {
+      setError('Wait for the connection to establish');
+      return;
+    }
     onStartMatch(selectedLevel, role);
   };
 
   const arena = DEFAULT_ARENAS.find((a) => a.id === selectedLevel);
   const status = STATUS_LABEL[connStatus];
+  const isHost = role === 'host';
+  const clientCount = connStatus === 'connected' ? 1 : 0; // simplified display
 
   return (
     <div className="pf-diary">
@@ -112,7 +120,7 @@ export const Lobby: React.FC<LobbyProps> = ({
           ←
         </button>
         <h2 style={{ fontFamily: "'Anton', sans-serif", fontSize: 20, fontWeight: 400, lineHeight: 1, letterSpacing: '0.1em', textTransform: 'uppercase', flex: 1 }}>
-          Multiplayer Lobby
+          {isHost ? 'Create Room' : 'Join Room'}
         </h2>
         <span
           style={{
@@ -121,10 +129,10 @@ export const Lobby: React.FC<LobbyProps> = ({
             fontSize: 12,
             letterSpacing: '0.1em',
             textTransform: 'uppercase',
-            color: role === 'host' || role === 'client' ? '#4ade80' : 'rgba(36, 66, 143, 0.66)',
+            color: connStatus === 'connected' ? '#4ade80' : 'rgba(36, 66, 143, 0.66)',
           }}
         >
-          {role === 'host' ? 'HOST' : role === 'client' ? 'CLIENT' : '—'}
+          {status.label}
         </span>
       </div>
 
@@ -142,116 +150,97 @@ export const Lobby: React.FC<LobbyProps> = ({
               You
             </div>
             <div style={{ fontSize: 18, fontWeight: 600, color: '#24428f' }}>{profile.name}</div>
-            <div
-              style={{
-                display: 'inline-block',
-                padding: '2px 7px',
-                background: '#24428f',
-                color: '#f6efe0',
-                fontFamily: "'Anton', sans-serif",
-                fontSize: 10,
-                letterSpacing: '0.08em',
-                textTransform: 'uppercase',
-                marginTop: 4,
-                border: '1px solid rgba(255,255,255,0.6)',
-              }}
-            >
-              {profile.color}
-            </div>
           </div>
           <div style={{ flex: 1, minWidth: 0, textAlign: 'right' }}>
             <div style={{ fontSize: 11, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'rgba(90, 103, 136, 0.55)', marginBottom: 4 }}>
               Opponent
             </div>
             <div style={{ fontSize: 18, fontWeight: 600, color: '#bf3b2b' }}>{opponentName || 'Waiting…'}</div>
-            <div
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                marginTop: 6,
-                fontSize: 12,
-                color: connStatus === 'connected' ? '#4ade80' : 'rgba(36, 66, 143, 0.66)',
-              }}
-            >
-              <span
-                style={{ width: 8, height: 8, borderRadius: '50%', background: connStatus === 'connected' ? '#4ade80' : 'rgba(36, 66, 143, 0.66)', display: 'inline-block' }}
-              />
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: 6, fontSize: 12, color: connStatus === 'connected' ? '#4ade80' : 'rgba(36, 66, 143, 0.66)' }}>
+              <span style={{ width: 8, height: 8, borderRadius: '50%', background: connStatus === 'connected' ? '#4ade80' : 'rgba(36, 66, 143, 0.66)', display: 'inline-block' }} />
               {status.label}
             </div>
           </div>
         </div>
       </div>
 
-      {/* Connection codes */}
+      {/* Room / connection codes */}
       <div className="pf-card" style={{ padding: '8px 12px 9px', marginBottom: 14 }}>
         <div style={{ fontSize: 11, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'rgba(90, 103, 136, 0.55)', marginBottom: 8 }}>
-          Connection code
+          Room code
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {role === 'host' ? (
-            <>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <input
-                  className="pf-input"
-                  value={myConnectionCode || ''}
-                  readOnly
-                  style={{ flex: 1, fontFamily: 'monospace', fontSize: 13 }}
-                />
-                <button className="pf-btn ghost" onClick={copyCode} style={{ width: 86, minHeight: 36, padding: 6, fontSize: 12 }}>
-                  Copy
-                </button>
-              </div>
-              <div style={{ marginTop: 8 }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 15, cursor: 'pointer' }}>
-                  <input
-                    className="pf-input"
-                    placeholder="Paste opponent's answer code"
-                    value={answerInput}
-                    onChange={(e) => setAnswerInput(e.target.value)}
-                    style={{ flex: 1 }}
-                  />
-                  <button className="pf-btn" onClick={submitAnswer} style={{ width: 94, minHeight: 38, fontSize: 13 }}>
-                    Submit
-                  </button>
-                </label>
-              </div>
-            </>
-          ) : (
-            <>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <input
-                  className="pf-input"
-                  placeholder="Paste host's offer code"
-                  value={offerInput}
-                  onChange={(e) => setOfferInput(e.target.value)}
-                  style={{ flex: 1 }}
-                />
-                <button className="pf-btn" onClick={joinWithOffer} style={{ width: 86, minHeight: 36, fontSize: 12 }}>
-                  Join
-                </button>
-              </div>
-              {pendingAnswerCode && (
-                <div style={{ marginTop: 8 }}>
+
+        {isHost ? (
+          <>
+            {/* Host: show the room code to share */}
+            <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+              <input
+                className="pf-input"
+                value={myConnectionCode || ''}
+                readOnly
+                style={{ flex: 1, fontFamily: 'monospace', fontSize: 13, textTransform: 'uppercase' }}
+              />
+              <button className="pf-btn ghost" onClick={copyCode} style={{ width: 86, minHeight: 36, padding: 6, fontSize: 12 }}>
+                Copy
+              </button>
+            </div>
+            <p style={{ marginBottom: 10, fontSize: 13, color: '#24428f', lineHeight: 1.4 }}>
+              Share this code with your friend. They paste it to join.
+            </p>
+
+            {/* Host: accept answer codes from clients */}
+            <div style={{ display: 'flex', gap: 8 }}>
+              <input
+                className="pf-input"
+                placeholder="Paste client's answer code"
+                value={answerInput}
+                onChange={(e) => setAnswerInput(e.target.value)}
+                style={{ flex: 1 }}
+              />
+              <button className="pf-btn" onClick={handleAcceptAnswer} style={{ width: 100, minHeight: 38, fontSize: 12 }}>
+                Accept
+              </button>
+            </div>
+            <p style={{ marginTop: 8, fontSize: 13, color: '#24428f', lineHeight: 1.4 }}>
+              When your friend sends back their answer code, paste it here and click Accept.
+            </p>
+          </>
+        ) : (
+          <>
+            {/* Client: paste host's room code */}
+            <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+              <input
+                className="pf-input"
+                placeholder="Paste host's room code"
+                value={roomInput}
+                onChange={(e) => setRoomInput(e.target.value)}
+                style={{ flex: 1 }}
+              />
+              <button className="pf-btn" onClick={handleJoin} style={{ width: 86, minHeight: 36, fontSize: 12 }}>
+                Join
+              </button>
+            </div>
+
+            {pendingAnswerCode && (
+              <>
+                <div style={{ marginBottom: 8 }}>
                   <span style={{ fontSize: 11, color: 'rgba(36, 66, 143, 0.66)', marginBottom: 4, display: 'block' }}>
-                    Your answer code (send back to host):
+                    Your answer code (send to host):
                   </span>
                   <div style={{ display: 'flex', gap: 8 }}>
-                    <input className="pf-input" value={pendingAnswerCode} readOnly style={{ flex: 1, fontFamily: 'monospace', fontSize: 13 }} />
-                    <button className="pf-btn ghost" onClick={copyCode} style={{ width: 94, minHeight: 36, fontSize: 12 }}>
+                    <input className="pf-input" value={pendingAnswerCode} readOnly style={{ flex: 1, fontFamily: 'monospace', fontSize: 13, textTransform: 'uppercase' }} />
+                    <button className="pf-btn ghost" onClick={copyCode} style={{ width: 100, minHeight: 36, fontSize: 12 }}>
                       Copy answer
                     </button>
                   </div>
                 </div>
-              )}
-            </>
-          )}
-        </div>
-        <p style={{ marginTop: 8, fontSize: 13, color: '#24428f', lineHeight: 1.4 }}>
-          {role === 'host'
-            ? 'Click Create Match, copy the offer code and send it to your friend. When they reply with an answer code, paste it here and submit.'
-            : "Paste the host's offer code and click Join. Then copy your answer code and send it back to the host."}
-        </p>
+                <p style={{ fontSize: 13, color: '#24428f', lineHeight: 1.4 }}>
+                  Send this answer code to the host. They paste it and click Accept to connect you.
+                </p>
+              </>
+            )}
+          </>
+        )}
       </div>
 
       {/* Arena selection */}

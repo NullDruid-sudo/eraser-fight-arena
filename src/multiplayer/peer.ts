@@ -1,43 +1,48 @@
 /**
- * WebRTC peer connection manager.
- * Supports two roles:
- *  - host: creates offer, sends offer code, waits for answer code.
- *  - client: receives offer code, creates answer, sends answer code.
+ * WebRTC peer manager — short room codes, star topology.
  *
- * Signaling is manual copy/paste via encodeConnectionCode/decodeConnectionCode.
- * ICE candidates are gathered and appended to the code payload.
+ * Host: createRoom() → creates PC + DataChannel → generates offer → short 6-char room code.
+ *       Shares the code with friends. Friends join with the code.
+ *       Host can call createRoom() again to generate codes for additional clients.
+ *
+ * Client: joinRoom(code) → sets remote description to host's offer → creates answer
+ *         → answer code → shares with host → host accepts → DataChannel connects.
+ *
+ * No signaling server — everything is manual copy/paste.
  */
 
 import {
-  encodeConnectionCode,
-  decodeConnectionCode,
-  isValidCode,
-  type CodePayload,
+  encodeRoomCode,
+  decodeRoomCode,
+  isValidRoomCode,
+  type RoomCodePayload,
 } from './signaling';
-import { serialize, deserialize } from './protocol';
-import type { GameMessage } from './protocol';
+import { serialize, deserialize, type GameMessage } from './protocol';
 
-type MessageHandler = (msg: GameMessage) => void;
+type MessageHandler = (msg: GameMessage, clientId: string) => void;
 
 export interface PeerEvents {
   onMessage?: MessageHandler;
   onStatusChange?: (status: 'disconnected' | 'connecting' | 'connected' | 'failed') => void;
-  onCodeReady?: (code: string) => void;        // host: new offer code
+  onCodeReady?: (code: string) => void;        // host: new room code
   onAnswerReady?: (code: string) => void;      // client: new answer code
 }
 
-export class EraserPeer {
-  private pc: RTCPeerConnection | null = null;
-  private dc: RTCDataChannel | null = null;
-  private role: 'host' | 'client' | 'none' = 'none';
-  private status: 'disconnected' | 'connecting' | 'connected' | 'failed' = 'disconnected';
-  private pendingCandidates: RTCIceCandidateInit[] = [];
-  private remoteCandidates: RTCIceCandidateInit[] = [];
-  private events: PeerEvents = {};
-  private localDescriptionSet = false;
-  private answerReceived = false;
+export interface ClientConnection {
+  clientId: string;
+  pc: RTCPeerConnection;
+  dc: RTCDataChannel | null;
+  status: 'disconnected' | 'connecting' | 'connected' | 'failed';
+}
 
-  // STUN servers only (public, no TURN relay -> matches "no external backend" goal)
+export class EraserPeer {
+  private role: 'host' | 'client' | 'none' = 'none';
+  private clients = new Map<string, ClientConnection>();
+  private hostPc: RTCPeerConnection | null = null;
+  private hostDc: RTCDataChannel | null = null;
+  private events: PeerEvents = {};
+  private clientCounter = 0;
+
   private readonly configuration: RTCConfiguration = {
     iceServers: [
       { urls: 'stun:stun.l.google.com:19302' },
@@ -45,133 +50,166 @@ export class EraserPeer {
     ],
   };
 
-  connect(role: 'host' | 'client', events: PeerEvents): void {
-    this.role = role;
+  /* =====================================================================
+   * HOST: create a room (one code per client)
+   * ===================================================================== */
+
+  createRoom(events: PeerEvents): void {
+    this.role = 'host';
     this.events = events;
-    this.status = 'connecting';
-    this.events.onStatusChange?.('connecting');
 
-    this.pc = new RTCPeerConnection(this.configuration);
+    const pc = new RTCPeerConnection(this.configuration);
+    const dc = pc.createDataChannel('game');
+    const clientId = `client-${this.clientCounter++}`;
 
-    this.pc.onicecandidate = (evt) => {
-      if (evt.candidate) {
-        this.pendingCandidates.push(evt.candidate.toJSON());
-      } else {
-        // Gathering complete.
-        if (this.role === 'host' && this.localDescriptionSet && !this.answerReceived) {
-          this.events.onCodeReady?.(this.buildCode('offer'));
-        }
-      }
+    this.hostPc = pc;
+    this.hostDc = dc;
+    this.registerClient(pc, dc, clientId);
+
+    pc.onicecandidate = (evt) => {
+      if (evt.candidate) return;
+      const desc = pc.localDescription!;
+      const payload: RoomCodePayload = {
+        sdp: desc.sdp!,
+        type: 'offer',
+        candidates: [],
+      };
+      const code = encodeRoomCode(payload);
+      this.events.onCodeReady?.(code);
     };
 
-    this.pc.onconnectionstatechange = () => {
-      const st = this.pc!.connectionState;
-      if (st === 'connected') {
-        this.status = 'connected';
-        this.events.onStatusChange?.('connected');
-      } else if (st === 'failed' || st === 'closed' || st === 'disconnected') {
-        this.status = 'failed';
+    pc.onconnectionstatechange = () => {
+      const st = pc.connectionState;
+      if (st === 'connected') this.events.onStatusChange?.('connected');
+      else if (st === 'failed' || st === 'closed' || st === 'disconnected') {
         this.events.onStatusChange?.('failed');
       }
     };
 
-    this.pc.ondatachannel = (evt) => {
-      this.dc = evt.channel;
-      this.setupDataChannel(this.dc);
+    pc.createOffer().then((offer) => pc.setLocalDescription(offer));
+  }
+
+  /** Host: accept an answer code from a client. */
+  async acceptAnswer(answerCode: string): Promise<void> {
+    const payload = decodeRoomCode(answerCode);
+    if (!this.hostPc) throw new Error('No host PC available');
+    await this.hostPc.setRemoteDescription({ sdp: payload.sdp, type: 'answer' as RTCSdpType });
+  }
+
+  /* =====================================================================
+   * CLIENT: join a room
+   * ===================================================================== */
+
+  /** Client: paste the host's room code. Generates an answer code. */
+  async joinRoom(roomCode: string, events: PeerEvents): Promise<void> {
+    this.role = 'client';
+    this.events = events;
+
+    const payload = decodeRoomCode(roomCode);
+    const pc = new RTCPeerConnection(this.configuration);
+    this.hostPc = pc;
+
+    pc.onicecandidate = (evt) => {
+      if (evt.candidate) return;
+      const desc = pc.localDescription!;
+      const answerPayload: RoomCodePayload = {
+        sdp: desc.sdp!,
+        type: 'answer' as 'answer',
+        candidates: [],
+      };
+      this.events.onAnswerReady?.(encodeRoomCode(answerPayload));
     };
 
-    if (role === 'host') {
-      this.dc = this.pc.createDataChannel('game');
-      this.setupDataChannel(this.dc);
-      this.createOffer();
-    } else {
-      // client: wait for offer code via setOfferCode()
-    }
-  }
-
-  private async createOffer(): Promise<void> {
-    if (!this.pc) return;
-    const offer = await this.pc.createOffer();
-    await this.pc.setLocalDescription(offer);
-    this.localDescriptionSet = true;
-    // onicecandidate will fire onCodeReady once gathering completes.
-  }
-
-  /** Client: apply the host's offer code, then generate an answer code. */
-  async setOfferCode(code: string): Promise<void> {
-    if (!this.pc) throw new Error('Peer not initialized');
-    const payload = decodeConnectionCode(code);
-    const desc = new RTCSessionDescription({ sdp: payload.sdp, type: payload.type as RTCSdpType });
-    await this.pc.setRemoteDescription(desc);
-    payload.candidates.forEach((c) => this.pc!.addIceCandidate(new RTCIceCandidate(c)));
-    this.remoteCandidates = payload.candidates;
-
-    const answer = await this.pc.createAnswer();
-    await this.pc.setLocalDescription(answer);
-    this.localDescriptionSet = true;
-    // onicecandidate -> build answer code once gathering completes.
-    // ICE gathering may already be complete for answer; force a code now too.
-    setTimeout(() => this.events.onAnswerReady?.(this.buildCode('answer')), 250);
-  }
-
-  /** Host: apply the client's answer code to complete the handshake. */
-  async setAnswerCode(code: string): Promise<void> {
-    if (!this.pc) throw new Error('Peer not initialized');
-    const payload = decodeConnectionCode(code);
-    const desc = new RTCSessionDescription({ sdp: payload.sdp, type: payload.type as RTCSdpType });
-    await this.pc.setRemoteDescription(desc);
-    payload.candidates.forEach((c) => this.pc!.addIceCandidate(new RTCIceCandidate(c)));
-    this.remoteCandidates = payload.candidates;
-    this.answerReceived = true;
-  }
-
-  private buildCode(type: 'offer' | 'answer'): string {
-    if (!this.pc) throw new Error('No peer connection');
-    const desc = this.pc.localDescription!;
-    const payload: CodePayload = {
-      sdp: desc.sdp!,
-      type: desc.type as 'offer' | 'answer',
-      candidates: [...this.pendingCandidates],
+    pc.onconnectionstatechange = () => {
+      const st = pc.connectionState;
+      if (st === 'connected') this.events.onStatusChange?.('connected');
+      else if (st === 'failed' || st === 'closed' || st === 'disconnected') {
+        this.events.onStatusChange?.('failed');
+      }
     };
-    return encodeConnectionCode(payload);
+
+    pc.ondatachannel = (evt) => {
+      this.hostDc = evt.channel;
+      this.setupDataChannel(this.hostDc, 'client');
+    };
+
+    await pc.setRemoteDescription({ sdp: payload.sdp, type: 'offer' as RTCSdpType });
+    const answer = await pc.createAnswer();
+    await pc.setLocalDescription(answer);
   }
 
-  private setupDataChannel(dc: RTCDataChannel): void {
+  /* =====================================================================
+   * COMMON
+   * ===================================================================== */
+
+  private registerClient(pc: RTCPeerConnection, dc: RTCDataChannel, clientId: string): void {
+    const conn: ClientConnection = { clientId, pc, dc, status: 'connecting' };
+    this.clients.set(clientId, conn);
+    this.setupDataChannel(dc, clientId);
+  }
+
+  private setupDataChannel(dc: RTCDataChannel, clientId: string): void {
     dc.onopen = () => {
-      this.status = 'connected';
+      const conn = this.clients.get(clientId);
+      if (conn) conn.status = 'connected';
       this.events.onStatusChange?.('connected');
     };
     dc.onclose = () => {
-      this.status = 'disconnected';
+      const conn = this.clients.get(clientId);
+      if (conn) conn.status = 'disconnected';
+      this.clients.delete(clientId);
       this.events.onStatusChange?.('disconnected');
     };
     dc.onerror = () => {
-      this.status = 'failed';
+      const conn = this.clients.get(clientId);
+      if (conn) conn.status = 'failed';
       this.events.onStatusChange?.('failed');
     };
     dc.onmessage = (evt) => {
       const msg = deserialize(evt.data as string);
-      if (msg) this.events.onMessage?.(msg);
+      if (msg) this.events.onMessage?.(msg, clientId);
     };
   }
 
-  send(msg: GameMessage): void {
-    if (this.dc && this.dc.readyState === 'open') {
-      this.dc.send(serialize(msg));
+  send(msg: GameMessage, clientId?: string): void {
+    const payload = serialize(msg);
+    if (this.role === 'host' && clientId) {
+      const conn = this.clients.get(clientId);
+      if (conn?.dc && conn.dc.readyState === 'open') conn.dc.send(payload);
+    } else if (this.role === 'client' && this.hostDc && this.hostDc.readyState === 'open') {
+      this.hostDc.send(payload);
+    }
+  }
+
+  broadcast(msg: GameMessage): void {
+    if (this.role !== 'host') return;
+    for (const conn of this.clients.values()) {
+      if (conn.dc && conn.dc.readyState === 'open') conn.dc.send(serialize(msg));
     }
   }
 
   disconnect(): void {
-    this.dc?.close();
-    this.pc?.close();
-    this.pc = null;
-    this.dc = null;
+    this.clients.forEach((c) => { c.dc?.close(); c.pc.close(); });
+    this.clients.clear();
+    this.hostDc?.close();
+    this.hostPc?.close();
+    this.hostPc = null;
+    this.hostDc = null;
     this.role = 'none';
-    this.status = 'disconnected';
     this.events.onStatusChange?.('disconnected');
   }
 
+  getClientCount(): number {
+    return this.clients.size;
+  }
+
   getStatus(): 'disconnected' | 'connecting' | 'connected' | 'failed' {
-    return this.status;
+    if (this.role === 'host') {
+      const statuses = Array.from(this.clients.values()).map((c) => c.status);
+      if (statuses.some((s) => s === 'connected')) return 'connected';
+      if (statuses.some((s) => s === 'connecting')) return 'connecting';
+      return 'disconnected';
+    }
+    return this.hostPc ? 'connected' : 'disconnected';
   }
 }

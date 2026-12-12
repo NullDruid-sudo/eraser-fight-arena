@@ -3,9 +3,9 @@
  * penfight.xyz inspired UI: warm desk background, cream ruled-paper notebook,
  * ink-blue & red accents, Patrick Hand + Anton fonts, hand-drawn buttons.
  *
- * Routing between menu / lobby / playing / results / settings.
- * Centralizes WebRTC peer (manual offer/answer codes), Matter.js host
- * simulation, canvas renderer, and game loop. No backend.
+ * Multiplayer: short room codes (6 chars). Host creates a room, shares the code.
+ * Clients join by pasting the code. Host accepts answers to establish connections.
+ * Host can accept multiple clients (star topology). No backend.
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -67,25 +67,27 @@ export default function App() {
     setTimeout(() => setSnack(null), 2500);
   };
 
-  const createPeer = useCallback((r: 'host' | 'client') => {
+  // ---- Create a room (host) ----
+  const createRoom = useCallback(() => {
     const p = new EraserPeer();
     peerRef.current = p;
     const sync = new GameSynchronizer(
-      { send: (m: GameMessage) => p.send(m) },
+      {
+        send: (m: GameMessage, clientId?: string) => p.send(m, clientId),
+        broadcast: (m: GameMessage) => p.broadcast(m),
+      },
       {
         onState: (snap: any) => {
-          setTurn(snap.turn);
-          setRound(snap.round);
-          setScores(snap.scores);
+          // Host doesn't apply snapshots; it generates them.
         },
-        onRoundEnd: (winner: 'local' | 'remote' | null, s: { local: number; remote: number }, rnd: number) => {
+        onRoundEnd: (winner: string | null, s: { local: number; remote: number }, rnd: number) => {
           setScores(s);
           setRound(rnd + 1);
           setTurn(winner === 'local' ? 'remote' : 'local');
-          notify(winner === 'local' ? 'You won the round!' : 'Opponent won the round');
+          notify(winner === 'local' ? 'You won the round!' : 'A client won the round');
         },
-        onMatchEnd: (winner: 'local' | 'remote' | null, st: any) => {
-          setMatchWinner(winner);
+        onMatchEnd: (winner: string | null, st: any) => {
+          setMatchWinner(winner as 'local' | 'remote' | null);
           setPhase('results');
           if (winner === 'local') incrementMatchWins();
         },
@@ -94,7 +96,66 @@ export default function App() {
     );
     syncRef.current = sync;
 
-    p.connect(r, {
+    p.createRoom({
+      onMessage: (msg: GameMessage, clientId: string) => {
+        switch (msg.type) {
+          case 'hello':
+            setOpponentName(msg.name);
+            break;
+          case 'level-select':
+            if (selectedLevel !== msg.levelId) setSelectedLevel(msg.levelId);
+            break;
+          case 'flick':
+            // Host applies the flick to its physics simulation
+            break;
+          default:
+            break;
+        }
+      },
+      onStatusChange: (s) => setConnStatus(s),
+      onCodeReady: (code) => {
+        setMyConnectionCode(code);
+        notify('Room code created — share it with your friends');
+      },
+      onAnswerReady: () => {},
+    });
+
+    setRole('host');
+    setConnStatus('connecting');
+    setPhase('lobby');
+  }, [setConnStatus, setMyConnectionCode, setPendingAnswerCode, setOpponentName, setSelectedLevel, setTurn, setRound, setScores, setMatchWinner, setPhase, incrementMatchWins, notify, selectedLevel]);
+
+  // ---- Join a room (client) ----
+  const joinRoom = useCallback((code: string) => {
+    const p = new EraserPeer();
+    peerRef.current = p;
+    const sync = new GameSynchronizer(
+      {
+        send: (m: GameMessage) => p.send(m),
+        broadcast: () => {}, // client doesn't broadcast
+      },
+      {
+        onState: (snap: any) => {
+          setTurn(snap.turn);
+          setRound(snap.round);
+          setScores(snap.scores);
+        },
+        onRoundEnd: (winner: string | null, s: { local: number; remote: number }, rnd: number) => {
+          setScores(s);
+          setRound(rnd + 1);
+          setTurn(winner === 'local' ? 'remote' : 'local');
+          notify(winner === 'local' ? 'You won the round!' : 'Opponent won the round');
+        },
+        onMatchEnd: (winner: string | null, st: any) => {
+          setMatchWinner(winner as 'local' | 'remote' | null);
+          setPhase('results');
+        },
+      },
+      { sendIntervalMs: 20 }
+    );
+    syncRef.current = sync;
+
+    p.joinRoom(code, {
       onMessage: (msg: GameMessage) => {
         switch (msg.type) {
           case 'hello':
@@ -103,53 +164,30 @@ export default function App() {
           case 'level-select':
             if (selectedLevel !== msg.levelId) setSelectedLevel(msg.levelId);
             break;
-          case 'state':
-            snapshotRef.current = msg.snapshot;
-            syncRef.current?.handleMessage(msg);
-            break;
-          case 'match-end':
-            setMatchWinner(msg.winner as 'local' | 'remote' | null);
-            setPhase('results');
-            break;
           default:
             break;
         }
       },
-      onStatusChange: (s: 'disconnected' | 'connecting' | 'connected' | 'failed') => setConnStatus(s),
-      onCodeReady: (code: string) => {
-        setMyConnectionCode(code);
-        notify('Offer code generated — send it to your friend');
-      },
-      onAnswerReady: (code: string) => {
+      onStatusChange: (s) => setConnStatus(s),
+      onCodeReady: () => {},
+      onAnswerReady: (code) => {
         setPendingAnswerCode(code);
-        notify('Answer code generated — send it back to the host');
+        notify('Answer code generated — send it to the host');
       },
     });
-    return p;
-  }, [setConnStatus, setMyConnectionCode, setPendingAnswerCode, setOpponentName, setSelectedLevel, setTurn, setRound, setScores, setMatchWinner, setPhase, incrementMatchWins, notify, selectedLevel]);
 
-  const startHost = useCallback(() => {
-    const p = createPeer('host');
-    setRole('host');
-    setConnStatus('connecting');
-    setPhase('lobby');
-  }, [createPeer, setRole, setConnStatus, setPhase]);
-
-  const startClient = useCallback(() => {
     setRole('client');
     setConnStatus('connecting');
     setPhase('lobby');
-  }, [setRole, setConnStatus, setPhase]);
+  }, [setConnStatus, setPendingAnswerCode, setOpponentName, setSelectedLevel, setTurn, setRound, setScores, setMatchWinner, setPhase, notify, selectedLevel]);
 
-  const joinWithOffer = useCallback((code: string) => {
-    if (!peerRef.current) createPeer('client');
-    const p = peerRef.current!;
-    p.setOfferCode(code).then(() => setMyConnectionCode(code));
-  }, [createPeer, setMyConnectionCode]);
-
-  const setAnswer = useCallback((code: string) => {
-    peerRef.current?.setAnswerCode(code);
-  }, []);
+  // ---- Host accepts an answer code from a client ----
+  const acceptAnswer = useCallback((code: string) => {
+    peerRef.current?.acceptAnswer(code).then(() => {
+      setPendingAnswerCode(null);
+      notify('Client connected');
+    });
+  }, [setPendingAnswerCode, notify]);
 
   const startMatch = useCallback((levelId: string, r: 'host' | 'client') => {
     const level = DEFAULT_ARENAS.find((a: ArenaConfig) => a.id === levelId);
@@ -199,9 +237,9 @@ export default function App() {
 
       {phase === 'menu' && (
         <Menu
-          onCreateMatch={startHost}
-          onJoinMatch={startClient}
-          onPlayOnline={startClient}
+          onCreateMatch={createRoom}
+          onJoinMatch={() => setPhase('lobby')}
+          onPlayOnline={() => setPhase('lobby')}
           onSelectLevel={(id: string) => setSelectedLevel(id)}
           onOpenProfile={() => {}}
           onOpenSettings={() => setPhase('settings')}
@@ -223,9 +261,9 @@ export default function App() {
           setOpponentName={setOpponentName}
           selectedLevel={selectedLevel}
           setSelectedLevel={setSelectedLevel}
-          onCreateHost={startHost}
-          onJoinWithOffer={joinWithOffer}
-          onSetAnswer={setAnswer}
+          createRoom={createRoom}
+          joinRoom={joinRoom}
+          acceptAnswer={acceptAnswer}
         />
       ) : null}
 
